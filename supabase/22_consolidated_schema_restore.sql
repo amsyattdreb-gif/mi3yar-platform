@@ -20,13 +20,9 @@ BEGIN
   END IF;
 END $$;
 
-BEGIN;
-
-
 -- >>> supabase/05_question_review_workflow.sql
 -- Mi3yar Phase 3: question draft/review workflow
 -- Additive migration. Back up before applying.
-begin;
 
 create table if not exists public.question_drafts (
   id uuid primary key default gen_random_uuid(),
@@ -84,15 +80,12 @@ using (public.is_staff());
 -- Approval is intentionally a separate human action in the application.
 -- This migration does not publish or insert any question automatically.
 
-commit;
-
 -- <<< supabase/05_question_review_workflow.sql
 
 
 -- >>> supabase/06_admin_catalog.sql
 -- Mi3yar Phase 5: specialty catalog
 -- Additive migration; take a backup before applying.
-begin;
 
 create table if not exists public.specialties (
   id uuid primary key default gen_random_uuid(),
@@ -122,15 +115,12 @@ create policy "mi3yar_profiles_staff_directory"
 on public.profiles for select to authenticated
 using (public.is_staff());
 
-commit;
-
 -- <<< supabase/06_admin_catalog.sql
 
 
 -- >>> supabase/07_courses_access_plans.sql
 -- Mi3yar Phase 6: courses, units and access entitlements
 -- Take a fresh backup and test this migration in a staging project first.
-begin;
 
 create table if not exists public.courses (
   id uuid primary key default gen_random_uuid(),
@@ -262,8 +252,6 @@ on public.user_subscriptions for all to authenticated
 using (public.is_staff())
 with check (public.is_staff());
 
-commit;
-
 -- <<< supabase/07_courses_access_plans.sql
 
 
@@ -271,7 +259,6 @@ commit;
 -- Mi3yar Phase 9: safe approval of a question draft into questions.
 -- Requires 05_question_review_workflow.sql and public.is_staff().
 -- Apply to staging first after a fresh backup.
-begin;
 
 create or replace function public.approve_question_draft(
   p_draft_id uuid,
@@ -330,15 +317,12 @@ $$;
 revoke all on function public.approve_question_draft(uuid,text) from public;
 grant execute on function public.approve_question_draft(uuid,text) to authenticated;
 
-commit;
-
 -- <<< supabase/08_approve_question_draft.sql
 
 
 -- >>> supabase/09_exam_builder.sql
 -- Mi3yar Phase 10: structured exam builder
 -- Apply only after a fresh backup and successful staging tests.
-begin;
 
 create table if not exists public.exam_sets (
   id uuid primary key default gen_random_uuid(),
@@ -396,15 +380,12 @@ on public.exam_set_questions for all to authenticated
 using (public.is_staff())
 with check (public.is_staff());
 
-commit;
-
 -- <<< supabase/09_exam_builder.sql
 
 
 -- >>> supabase/10_timed_exam_attempts.sql
 -- Mi3yar Phase 11: timed exam attempts, private answers, server-side grading.
 -- Back up and test in a staging Supabase project before production.
-begin;
 
 create table if not exists public.exam_attempts (
   id uuid primary key default gen_random_uuid(),
@@ -627,15 +608,12 @@ grant execute on function public.start_exam_attempt(uuid) to authenticated;
 grant execute on function public.submit_exam_answer(uuid,uuid,text) to authenticated;
 grant execute on function public.finish_exam_attempt(uuid) to authenticated;
 
-commit;
-
 -- <<< supabase/10_timed_exam_attempts.sql
 
 
 -- >>> supabase/11_classrooms_and_assignments.sql
 -- Mi3yar Phase 16: classrooms, membership, and scheduled exam assignments.
 -- Apply only in staging after backup and after public.is_staff() exists.
-begin;
 
 create table if not exists public.classrooms (
   id uuid primary key default gen_random_uuid(),
@@ -713,8 +691,6 @@ using (
   )
 );
 
-commit;
-
 -- <<< supabase/11_classrooms_and_assignments.sql
 
 
@@ -722,8 +698,6 @@ commit;
 -- Mi3yar Phase 17: enforce classroom assignment membership and time windows at exam start.
 -- Apply after Phase 16 classroom tables and Phase 11 timed exam RPCs.
 -- Test in staging before production.
-
-begin;
 
 create or replace function public.start_exam_attempt(p_exam_set_id uuid)
 returns jsonb
@@ -833,8 +807,6 @@ $$;
 revoke all on function public.start_exam_attempt(uuid) from public;
 grant execute on function public.start_exam_attempt(uuid) to authenticated;
 
-commit;
-
 -- <<< supabase/12_enforce_classroom_exam_access.sql
 
 
@@ -842,8 +814,6 @@ commit;
 -- Mi3yar Phase 18: in-app notifications for classroom assignments and exam results.
 -- Run after Phase 16 classroom tables and Phase 11 timed exam tables exist.
 -- Test with separate teacher and learner accounts in staging first.
-
-begin;
 
 create table if not exists public.notifications (
   id uuid primary key default gen_random_uuid(),
@@ -958,8 +928,6 @@ create trigger trg_notify_exam_attempt_result
 after update of submitted_at on public.exam_attempts
 for each row execute function public.notify_exam_attempt_result();
 
-commit;
-
 -- <<< supabase/13_notifications_center.sql
 
 
@@ -967,8 +935,6 @@ commit;
 -- Mi3yar Phase 19: subscription plans, requests, and controlled manual approval.
 -- This phase does NOT charge cards or verify external transfers automatically.
 -- Run after profiles, notifications, and the existing is_staff() helper are installed.
-
-begin;
 
 create table if not exists public.subscription_plans (
   id uuid primary key default gen_random_uuid(),
@@ -1166,8 +1132,6 @@ $$;
 revoke all on function public.review_subscription_request(uuid,text,text) from public;
 grant execute on function public.review_subscription_request(uuid,text,text) to authenticated;
 
-commit;
-
 -- <<< supabase/14_subscription_management.sql
 
 
@@ -1176,8 +1140,6 @@ commit;
 -- Run after 07_courses_access_plans.sql and 14_subscription_management.sql,
 -- and before 15_payment_transaction_ledger.sql and 16_payment_confirmation_and_activation.sql.
 -- Additive and idempotent. Take a fresh backup before applying in production.
-
-begin;
 
 do $$
 begin
@@ -1244,8 +1206,6 @@ grant select on public.subscription_requests to authenticated;
 grant insert, update on public.subscription_requests to authenticated;
 grant select on public.user_subscriptions to authenticated;
 
-commit;
-
 -- <<< supabase/14z_subscription_schema_alignment.sql
 
 
@@ -1253,8 +1213,6 @@ commit;
 -- Mi3yar Phase 20: payment transaction ledger.
 -- Payment rows are written only by trusted server-side integration (Edge Function/webhook).
 -- Do not grant clients permission to mark payments as paid.
-
-begin;
 
 create table if not exists public.payment_transactions (
   id uuid primary key default gen_random_uuid(),
@@ -1290,8 +1248,6 @@ using (user_id = auth.uid() or public.is_staff());
 revoke insert, update, delete on public.payment_transactions from anon, authenticated;
 grant select on public.payment_transactions to authenticated;
 
-commit;
-
 -- <<< supabase/15_payment_transaction_ledger.sql
 
 
@@ -1299,8 +1255,6 @@ commit;
 -- Mi3yar Phase 21: server-side payment event ledger and atomic subscription activation.
 -- Only a trusted, signature-verified provider webhook may call the service-role RPC.
 -- Provider-specific signature verification is intentionally not guessed here.
-
-begin;
 
 create table if not exists public.payment_provider_events (
   id uuid primary key default gen_random_uuid(),
@@ -1458,8 +1412,6 @@ $$;
 revoke all on function public.confirm_subscription_payment(uuid,text,text,text) from public, anon, authenticated;
 grant execute on function public.confirm_subscription_payment(uuid,text,text,text) to service_role;
 
-commit;
-
 -- <<< supabase/16_payment_confirmation_and_activation.sql
 
 
@@ -1467,8 +1419,6 @@ commit;
 -- Mi3yar Phase 22: refund request workflow and verified refund confirmation.
 -- Approval is administrative only. Marking a payment refunded requires a trusted
 -- provider webhook / service-role call after the provider confirms the refund.
-
-begin;
 
 create table if not exists public.refund_requests (
   id uuid primary key default gen_random_uuid(),
@@ -1653,16 +1603,12 @@ $$;
 revoke all on function public.confirm_refund_processed(uuid,text,text) from public,anon,authenticated;
 grant execute on function public.confirm_refund_processed(uuid,text,text) to service_role;
 
-commit;
-
 -- <<< supabase/17_refund_workflow.sql
 
 
 -- >>> supabase/18_invoice_register.sql
 -- Mi3yar Phase 23: invoice snapshots and printable receipt data.
 -- Draft/operational invoice register only; not a certified ZATCA e-invoicing integration.
-
-begin;
 
 create sequence if not exists public.mi3yar_invoice_number_seq start 1;
 
@@ -1788,16 +1734,12 @@ create trigger trg_issue_invoice_for_paid_transaction
 after update of status on public.payment_transactions
 for each row execute function public.issue_invoice_for_paid_transaction();
 
-commit;
-
 -- <<< supabase/18_invoice_register.sql
 
 
 -- >>> supabase/19_certificates.sql
 -- Mi3yar Phase 31: exam completion certificates and public verification.
 -- Certificates are issued only from submitted exam attempts and are not academic degrees.
-
-begin;
 
 create sequence if not exists public.mi3yar_certificate_number_seq start 1;
 
@@ -1971,8 +1913,6 @@ grant execute on function public.revoke_exam_certificate(uuid,text) to authentic
 revoke all on function public.verify_exam_certificate(text) from public;
 grant execute on function public.verify_exam_certificate(text) to anon,authenticated;
 
-commit;
-
 -- <<< supabase/19_certificates.sql
 
 
@@ -1981,8 +1921,6 @@ commit;
 -- Additive migration. Apply only after a fresh database backup and review.
 -- Learner clients receive question text/options only. The answer key and
 -- feedback are returned only after the server records the submitted answer.
-
-begin;
 
 create or replace function public.start_practice_quiz(
   p_criterion_id uuid default null,
@@ -2113,8 +2051,6 @@ revoke all on function public.submit_practice_answer(uuid, text) from public, an
 grant execute on function public.start_practice_quiz(uuid, integer) to authenticated;
 grant execute on function public.submit_practice_answer(uuid, text) to authenticated;
 
-commit;
-
 -- <<< supabase/21_secure_practice_quiz.sql
 
 
@@ -2135,5 +2071,3 @@ BEGIN
     RAISE EXCEPTION 'Schema restore incomplete; missing tables: %', missing;
   END IF;
 END $$;
-
-COMMIT;
