@@ -43,14 +43,36 @@ export default function App() {
 
   async function loadWorkspace() {
     setError("");
-    const [{ data: p, error: pe }, { data: q, error: qe }, { data: c }] = await Promise.all([
-      supabase.from("profiles").select("display_name,role").eq("id", session.user.id).maybeSingle(),
-      supabase.from("questions").select("id,question_text,status,difficulty,correct_option,created_at").order("created_at", { ascending: false }).limit(100),
+    const { data: p, error: pe } = await supabase
+      .from("profiles")
+      .select("display_name,role")
+      .eq("id", session.user.id)
+      .maybeSingle();
+
+    if (pe) {
+      setError(pe.message);
+      setProfile(null);
+      setQuestions([]);
+      setCriteria([]);
+      return;
+    }
+
+    setProfile(p);
+    const staff = ["owner", "admin", "editor"].includes(p?.role);
+    if (!staff) {
+      // Learner accounts must never load the administration question bank.
+      setQuestions([]);
+      setCriteria([]);
+      return;
+    }
+
+    const [{ data: q, error: qe }, { data: c, error: ce }] = await Promise.all([
+      // Do not send answer keys to the browser as part of the admin list.
+      supabase.from("questions").select("id,question_text,status,difficulty,created_at").order("created_at", { ascending: false }).limit(100),
       supabase.from("criteria").select("id,code,title").order("sort_order")
     ]);
-    if (pe) setError(pe.message);
     if (qe) setError(qe.message);
-    setProfile(p);
+    if (ce) setError(ce.message);
     setQuestions(q || []);
     setCriteria(c || []);
   }
@@ -132,7 +154,7 @@ export default function App() {
           <div className="panel-head"><div><h3>بنك الأسئلة</h3><p>إدارة الأسئلة ومراجعة حالتها قبل النشر</p></div><button className="primary" onClick={()=>setModal(true)} disabled={!isStaff}><Plus size={17}/> إضافة سؤال</button></div>
           <div className="toolbar"><div className="search"><Search size={17}/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="ابحث في نص السؤال..."/></div><button className="icon-button" onClick={loadWorkspace} title="تحديث"><RefreshCw size={17}/></button></div>
           <div className="table-wrap"><table><thead><tr><th>السؤال</th><th>الصعوبة</th><th>الحالة</th><th>الإجراءات</th></tr></thead>
-            <tbody>{visibleQuestions.length ? visibleQuestions.map(q=><tr key={q.id}><td className="question-cell">{q.question_text}</td><td>{q.difficulty==="easy"?"سهل":q.difficulty==="hard"?"متقدم":"متوسط"}</td><td><span className={`status ${q.status}`}>{q.status==="published"?"منشور":q.status==="draft"?"مسودة":q.status}</span></td><td className="actions">{q.status!=="published" && <button className="text-action" onClick={()=>publishQuestion(q.id)}>نشر</button>}<button className="danger-action" onClick={()=>deleteQuestion(q.id)}>حذف</button></td></tr>) : <tr><td colSpan="4" className="empty">لا توجد أسئلة بعد. ابدأ بإضافة أول سؤال إلى البنك.</td></tr>}</tbody>
+            <tbody>{visibleQuestions.length ? visibleQuestions.map(q=><tr key={q.id}><td className="question-cell">{q.question_text}</td><td>{q.difficulty==="easy"?"سهل":q.difficulty==="hard"?"متقدم":"متوسط"}</td><td><span className={`status ${q.status}`}>{q.status==="published"?"منشور":q.status==="draft"?"مسودة":q.status}</span></td><td className="actions">{q.status!=="published" && <button className="text-action" onClick={()=>publishQuestion(q.id)} disabled={!isStaff}>نشر</button>}<button className="danger-action" onClick={()=>deleteQuestion(q.id)} disabled={!isStaff}>حذف</button></td></tr>) : <tr><td colSpan="4" className="empty">لا توجد أسئلة بعد. ابدأ بإضافة أول سؤال إلى البنك.</td></tr>}</tbody>
           </table></div>
         </section>
         <footer>مِعيار © {new Date().getFullYear()} — منصة تعليمية للاستعداد للرخصة المهنية</footer>
