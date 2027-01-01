@@ -20,6 +20,8 @@ BEGIN
   END IF;
 END $$;
 
+BEGIN;
+
 -- >>> supabase/05_question_review_workflow.sql
 -- Mi3yar Phase 3: question draft/review workflow
 -- Additive migration. Back up before applying.
@@ -2071,3 +2073,5 @@ BEGIN
     RAISE EXCEPTION 'Schema restore incomplete; missing tables: %', missing;
   END IF;
 END $$;
+
+COMMIT;
