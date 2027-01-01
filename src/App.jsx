@@ -163,13 +163,14 @@ export default function App() {
           <div className="top-user"><span className="avatar">{(profile?.display_name || session.user.email || "م").slice(0,1)}</span><div><b>{profile?.display_name || "مستخدم مِعيار"}</b><small>{session.user.email}</small></div></div>
         </header>
 
+        {(notice || error) && <div className={error ? "alert error" : "alert success"}>{error ? <AlertCircle size={18}/> : <CheckCircle2 size={18}/>} {error || notice}<button onClick={() => {setError("");setNotice("");}}><X size={16}/></button></div>}
         {activeSection === "dashboard" && (<>
         <section className="welcome">
           <div><span className="welcome-tag">أهلاً بك في مِعيار</span><h2>إدارة المحتوى التعليمي تبدأ من هنا</h2><p>أضف الأسئلة، راجع مصادرها، وتابع جاهزية بنك التربوي العام.</p></div>
           <div className="welcome-icon"><BookOpen size={42}/></div>
         </section>
 
-        {(notice || error) && <div className={error ? "alert error" : "alert success"}>{error ? <AlertCircle size={18}/> : <CheckCircle2 size={18}/>} {error || notice}<button onClick={() => {setError("");setNotice("");}}><X size={16}/></button></div>}
+
 
         {!isStaff && <div className="alert error"><AlertCircle size={18}/> هذا الحساب لا يملك صلاحية الإدارة. راجع تعيين دور owner في جدول profiles.</div>}
 
