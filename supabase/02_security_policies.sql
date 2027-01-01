@@ -85,6 +85,10 @@ drop policy if exists "mi3yar_audit_insert" on public.audit_log;
 create policy "mi3yar_audit_insert" on public.audit_log
 for insert to authenticated with check (public.is_staff());
 
+-- Allow authenticated users to read only the profile fields used by the app.
+-- Row access remains restricted by mi3yar_profiles_select above.
+grant select (id, display_name, role) on public.profiles to authenticated;
+
 -- Restrict direct profile role changes from client sessions.
 revoke update on public.profiles from anon, authenticated;
 grant update (display_name) on public.profiles to authenticated;
