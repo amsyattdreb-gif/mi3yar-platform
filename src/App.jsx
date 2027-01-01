@@ -26,6 +26,7 @@ export default function App() {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
+  const [activeSection, setActiveSection] = useState("dashboard");
 
   useEffect(() => {
     if (!isConfigured) return;
@@ -117,11 +118,11 @@ export default function App() {
       <aside className="sidebar">
         <div className="brand"><div className="brand-mark">م</div><div><b>مِعيار</b><small>منصة الرخصة المهنية</small></div></div>
         <div className="side-label">مساحة الإدارة</div>
-        <div className="nav-item active"><LayoutDashboard size={18}/> لوحة التحكم</div>
-        <div className="nav-item"><BookOpen size={18}/> بنك الأسئلة</div>
-        <div className="nav-item"><FileText size={18}/> المصادر والمراجع</div>
-        <div className="nav-item"><Users size={18}/> المستخدمون</div>
-        <div className="nav-item"><Settings size={18}/> الإعدادات</div>
+        <button type="button" className={`nav-item ${activeSection === "dashboard" ? "active" : ""}`} onClick={() => setActiveSection("dashboard")}><LayoutDashboard size={18}/> لوحة التحكم</button>
+        <button type="button" className={`nav-item ${activeSection === "questions" ? "active" : ""}`} onClick={() => setActiveSection("questions")}><BookOpen size={18}/> بنك الأسئلة</button>
+        <button type="button" className={`nav-item ${activeSection === "sources" ? "active" : ""}`} onClick={() => setActiveSection("sources")}><FileText size={18}/> المصادر والمراجع</button>
+        <button type="button" className={`nav-item ${activeSection === "users" ? "active" : ""}`} onClick={() => setActiveSection("users")}><Users size={18}/> المستخدمون</button>
+        <button type="button" className={`nav-item ${activeSection === "settings" ? "active" : ""}`} onClick={() => setActiveSection("settings")}><Settings size={18}/> الإعدادات</button>
         <div className="sidebar-bottom">
           <div className="owner-chip"><ShieldCheck size={17}/><span>{profile?.role === "owner" ? "مالك المنصة" : profile?.role || "مستخدم"}</span></div>
           <button className="logout" onClick={signOut}><LogOut size={17}/> تسجيل الخروج</button>
@@ -130,10 +131,11 @@ export default function App() {
 
       <main className="main">
         <header className="topbar">
-          <div><span className="eyebrow">مساحة العمل</span><h1>لوحة التحكم</h1></div>
+          <div><span className="eyebrow">مساحة العمل</span><h1>{({dashboard:"لوحة التحكم",questions:"بنك الأسئلة",sources:"المصادر والمراجع",users:"المستخدمون",settings:"الإعدادات"})[activeSection]}</h1></div>
           <div className="top-user"><span className="avatar">{(profile?.display_name || session.user.email || "م").slice(0,1)}</span><div><b>{profile?.display_name || "مستخدم مِعيار"}</b><small>{session.user.email}</small></div></div>
         </header>
 
+        {activeSection === "dashboard" && (<>
         <section className="welcome">
           <div><span className="welcome-tag">أهلاً بك في مِعيار</span><h2>إدارة المحتوى التعليمي تبدأ من هنا</h2><p>أضف الأسئلة، راجع مصادرها، وتابع جاهزية بنك التربوي العام.</p></div>
           <div className="welcome-icon"><BookOpen size={42}/></div>
@@ -157,6 +159,18 @@ export default function App() {
             <tbody>{visibleQuestions.length ? visibleQuestions.map(q=><tr key={q.id}><td className="question-cell">{q.question_text}</td><td>{q.difficulty==="easy"?"سهل":q.difficulty==="hard"?"متقدم":"متوسط"}</td><td><span className={`status ${q.status}`}>{q.status==="published"?"منشور":q.status==="draft"?"مسودة":q.status}</span></td><td className="actions">{q.status!=="published" && <button className="text-action" onClick={()=>publishQuestion(q.id)} disabled={!isStaff}>نشر</button>}<button className="danger-action" onClick={()=>deleteQuestion(q.id)} disabled={!isStaff}>حذف</button></td></tr>) : <tr><td colSpan="4" className="empty">لا توجد أسئلة بعد. ابدأ بإضافة أول سؤال إلى البنك.</td></tr>}</tbody>
           </table></div>
         </section>
+        </>)}
+        {activeSection === "questions" && (<>
+          <section className="panel">
+            <div className="panel-head"><div><h3>بنك الأسئلة</h3><p>إدارة الأسئلة ومراجعة حالتها قبل النشر</p></div><button className="primary" onClick={()=>setModal(true)} disabled={!isStaff}><Plus size={17}/> إضافة سؤال</button></div>
+            <div className="toolbar"><div className="search"><Search size={17}/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="ابحث في نص السؤال..."/></div><button className="icon-button" onClick={loadWorkspace} title="تحديث"><RefreshCw size={17}/></button></div>
+            <div className="table-wrap"><table><thead><tr><th>السؤال</th><th>الصعوبة</th><th>الحالة</th><th>الإجراءات</th></tr></thead><tbody>{visibleQuestions.length ? visibleQuestions.map(q=><tr key={q.id}><td className="question-cell">{q.question_text}</td><td>{q.difficulty==="easy"?"سهل":q.difficulty==="hard"?"متقدم":"متوسط"}</td><td><span className={`status ${q.status}`}>{q.status==="published"?"منشور":q.status==="draft"?"مسودة":q.status}</span></td><td className="actions">{q.status!=="published" && <button className="text-action" onClick={()=>publishQuestion(q.id)} disabled={!isStaff}>نشر</button>}<button className="danger-action" onClick={()=>deleteQuestion(q.id)} disabled={!isStaff}>حذف</button></td></tr>) : <tr><td colSpan="4" className="empty">لا توجد أسئلة بعد. ابدأ بإضافة أول سؤال إلى البنك.</td></tr>}</tbody></table></div>
+          </section>
+        </>)}
+        {["sources","users","settings"].includes(activeSection) && (<section className="panel">
+          <div className="panel-head"><div><h3>{{sources:"المصادر والمراجع",users:"المستخدمون",settings:"الإعدادات"}[activeSection]}</h3><p>تم تفعيل التنقل لهذا القسم.</p></div></div>
+          <p className="empty">هذا القسم يحتاج إلى ربط وظائفه وقاعدة بياناته قبل إتاحته للاستخدام. لم يتم تغيير أو حذف أي بيانات.</p>
+        </section>)}
         <footer>مِعيار © {new Date().getFullYear()} — منصة تعليمية للاستعداد للرخصة المهنية</footer>
       </main>
 
