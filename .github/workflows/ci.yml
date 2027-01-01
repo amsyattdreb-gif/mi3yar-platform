@@ -10,6 +10,7 @@ on:
     branches:
       - main
       - release/phase34-final
+      - release/phase35-stabilization
 
 permissions:
   contents: read
