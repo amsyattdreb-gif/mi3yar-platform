@@ -27,6 +27,11 @@ export default function App() {
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [activeSection, setActiveSection] = useState("dashboard");
+  const [sources, setSources] = useState([]);
+  const [users, setUsers] = useState([]);
+  const [sourceModal, setSourceModal] = useState(false);
+  const [sourceDraft, setSourceDraft] = useState({title:"",edition:"",publisher:"",file_name:"",public_url:"",notes:""});
+  const [displayName, setDisplayName] = useState("");
 
   useEffect(() => {
     if (!isConfigured) return;
@@ -59,6 +64,7 @@ export default function App() {
     }
 
     setProfile(p);
+    setDisplayName(p?.display_name || "");
     const staff = ["owner", "admin", "editor"].includes(p?.role);
     if (!staff) {
       // Learner accounts must not fetch the administrative question bank.
@@ -78,6 +84,28 @@ export default function App() {
     setCriteria(c || []);
   }
 
+  async function loadSources() {
+    const { data, error } = await supabase.from("sources").select("id,title,edition,publisher,file_name,public_url,notes,created_at").order("created_at", { ascending: false }).limit(200);
+    if (error) setError(error.message); else setSources(data || []);
+  }
+  async function loadUsers() {
+    const { data, error } = await supabase.from("profiles").select("id,display_name,role,created_at").order("created_at", { ascending: false }).limit(200);
+    if (error) setError(error.message); else setUsers(data || []);
+  }
+  async function saveSource(e) {
+    e.preventDefault(); setBusy(true); setError(""); setNotice("");
+    const { error } = await supabase.from("sources").insert(sourceDraft);
+    if (error) setError(error.message);
+    else { setNotice("تم حفظ المصدر."); setSourceModal(false); setSourceDraft({title:"",edition:"",publisher:"",file_name:"",public_url:"",notes:""}); await loadSources(); }
+    setBusy(false);
+  }
+  async function saveProfile(e) {
+    e.preventDefault(); setBusy(true); setError(""); setNotice("");
+    const { error } = await supabase.from("profiles").update({display_name:displayName}).eq("id",session.user.id);
+    if (error) setError(error.message);
+    else { setProfile({...profile,display_name:displayName}); setNotice("تم تحديث الاسم."); }
+    setBusy(false);
+  }
   async function signIn(e) {
     e.preventDefault(); setBusy(true); setError("");
     const { error } = await supabase.auth.signInWithPassword({ email, password });
@@ -120,8 +148,8 @@ export default function App() {
         <div className="side-label">مساحة الإدارة</div>
         <button type="button" className={`nav-item ${activeSection === "dashboard" ? "active" : ""}`} onClick={() => setActiveSection("dashboard")}><LayoutDashboard size={18}/> لوحة التحكم</button>
         <button type="button" className={`nav-item ${activeSection === "questions" ? "active" : ""}`} onClick={() => setActiveSection("questions")}><BookOpen size={18}/> بنك الأسئلة</button>
-        <button type="button" className={`nav-item ${activeSection === "sources" ? "active" : ""}`} onClick={() => setActiveSection("sources")}><FileText size={18}/> المصادر والمراجع</button>
-        <button type="button" className={`nav-item ${activeSection === "users" ? "active" : ""}`} onClick={() => setActiveSection("users")}><Users size={18}/> المستخدمون</button>
+        <button type="button" className={`nav-item ${activeSection === "sources" ? "active" : ""}`} onClick={() => {setActiveSection("sources"); loadSources();}}><FileText size={18}/> المصادر والمراجع</button>
+        <button type="button" className={`nav-item ${activeSection === "users" ? "active" : ""}`} onClick={() => {setActiveSection("users"); loadUsers();}}><Users size={18}/> المستخدمون</button>
         <button type="button" className={`nav-item ${activeSection === "settings" ? "active" : ""}`} onClick={() => setActiveSection("settings")}><Settings size={18}/> الإعدادات</button>
         <div className="sidebar-bottom">
           <div className="owner-chip"><ShieldCheck size={17}/><span>{profile?.role === "owner" ? "مالك المنصة" : profile?.role || "مستخدم"}</span></div>
@@ -167,10 +195,32 @@ export default function App() {
             <div className="table-wrap"><table><thead><tr><th>السؤال</th><th>الصعوبة</th><th>الحالة</th><th>الإجراءات</th></tr></thead><tbody>{visibleQuestions.length ? visibleQuestions.map(q=><tr key={q.id}><td className="question-cell">{q.question_text}</td><td>{q.difficulty==="easy"?"سهل":q.difficulty==="hard"?"متقدم":"متوسط"}</td><td><span className={`status ${q.status}`}>{q.status==="published"?"منشور":q.status==="draft"?"مسودة":q.status}</span></td><td className="actions">{q.status!=="published" && <button className="text-action" onClick={()=>publishQuestion(q.id)} disabled={!isStaff}>نشر</button>}<button className="danger-action" onClick={()=>deleteQuestion(q.id)} disabled={!isStaff}>حذف</button></td></tr>) : <tr><td colSpan="4" className="empty">لا توجد أسئلة بعد. ابدأ بإضافة أول سؤال إلى البنك.</td></tr>}</tbody></table></div>
           </section>
         </>)}
-        {["sources","users","settings"].includes(activeSection) && (<section className="panel">
-          <div className="panel-head"><div><h3>{{sources:"المصادر والمراجع",users:"المستخدمون",settings:"الإعدادات"}[activeSection]}</h3><p>تم تفعيل التنقل لهذا القسم.</p></div></div>
-          <p className="empty">هذا القسم يحتاج إلى ربط وظائفه وقاعدة بياناته قبل إتاحته للاستخدام. لم يتم تغيير أو حذف أي بيانات.</p>
-        </section>)}
+        {activeSection === "sources" && <section className="panel">
+          <div className="panel-head"><div><h3>المصادر والمراجع</h3><p>إدارة المراجع المستخدمة في بناء الأسئلة.</p></div><button className="primary" onClick={()=>setSourceModal(true)} disabled={!isStaff}><Plus size={17}/> إضافة مصدر</button></div>
+          <div className="toolbar"><button className="icon-button" onClick={loadSources} title="تحديث"><RefreshCw size={17}/></button></div>
+          <div className="table-wrap"><table><thead><tr><th>عنوان المصدر</th><th>الطبعة</th><th>الناشر</th><th>اسم الملف</th><th>الرابط</th></tr></thead><tbody>
+          {sources.length ? sources.map(x=><tr key={x.id}><td>{x.title}</td><td>{x.edition||"—"}</td><td>{x.publisher||"—"}</td><td>{x.file_name||"—"}</td><td>{x.public_url?<a href={x.public_url} target="_blank" rel="noreferrer">فتح المصدر</a>:"—"}</td></tr>) : <tr><td colSpan="5" className="empty">لا توجد مصادر مسجلة بعد. أضف أول مرجع.</td></tr>}
+          </tbody></table></div>
+        </section>}
+        {activeSection === "users" && <section className="panel">
+          <div className="panel-head"><div><h3>المستخدمون</h3><p>عرض الحسابات والأدوار. تغيير الأدوار غير متاح هنا.</p></div><button className="icon-button" onClick={loadUsers} title="تحديث"><RefreshCw size={17}/></button></div>
+          <div className="table-wrap"><table><thead><tr><th>الاسم</th><th>الدور</th><th>تاريخ الإنشاء</th></tr></thead><tbody>
+          {users.length ? users.map(x=><tr key={x.id}><td>{x.display_name||"—"}</td><td>{x.role||"—"}</td><td>{x.created_at?new Date(x.created_at).toLocaleDateString("ar-SA"):"—"}</td></tr>) : <tr><td colSpan="3" className="empty">لا توجد حسابات ظاهرة أو لا تملك صلاحية عرضها.</td></tr>}
+          </tbody></table></div>
+        </section>}
+        {activeSection === "settings" && <section className="panel">
+          <div className="panel-head"><div><h3>الإعدادات</h3><p>إعدادات الملف الشخصي للحساب الحالي.</p></div></div>
+          <form onSubmit={saveProfile} className="settings-form"><label>الاسم المعروض<input value={displayName} onChange={e=>setDisplayName(e.target.value)} required maxLength="80"/></label><label>البريد الإلكتروني<input value={session.user.email||""} readOnly/></label><label>الدور<input value={profile?.role||"user"} readOnly/></label><button className="primary" disabled={busy}>حفظ التغييرات</button></form>
+        </section>}
+        {sourceModal && <div className="modal-backdrop"><form className="modal" onSubmit={saveSource}>
+          <div className="modal-head"><div><h3>إضافة مصدر جديد</h3><p>سجّل بيانات المرجع لربطه بالأسئلة.</p></div><button type="button" className="icon-button" onClick={()=>setSourceModal(false)}><X/></button></div>
+          <label>عنوان المصدر<input required value={sourceDraft.title} onChange={e=>setSourceDraft({...sourceDraft,title:e.target.value})}/></label>
+          <div className="field-grid"><label>الطبعة<input value={sourceDraft.edition} onChange={e=>setSourceDraft({...sourceDraft,edition:e.target.value})}/></label><label>الناشر<input value={sourceDraft.publisher} onChange={e=>setSourceDraft({...sourceDraft,publisher:e.target.value})}/></label></div>
+          <label>اسم الملف<input value={sourceDraft.file_name} onChange={e=>setSourceDraft({...sourceDraft,file_name:e.target.value})}/></label>
+          <label>الرابط العام<input type="url" value={sourceDraft.public_url} onChange={e=>setSourceDraft({...sourceDraft,public_url:e.target.value})}/></label>
+          <label>ملاحظات<textarea value={sourceDraft.notes} onChange={e=>setSourceDraft({...sourceDraft,notes:e.target.value})}/></label>
+          <div className="modal-actions"><button type="button" className="secondary" onClick={()=>setSourceModal(false)}>إلغاء</button><button className="primary" disabled={busy}>{busy?"جارٍ الحفظ...":"حفظ المصدر"}</button></div>
+        </form></div>}
         <footer>مِعيار © {new Date().getFullYear()} — منصة تعليمية للاستعداد للرخصة المهنية</footer>
       </main>
 
